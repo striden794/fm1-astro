@@ -421,22 +421,22 @@ static void midi_in(void)
 #define RESET_HOLD 1500u
 /* SOUNDS: four complete sounds for each of the pad, the bells and the bass (a type with its tone, octave, brightness...),
  * a held page button steps them and its card says which: the layer by the button (ENV, ARP, LFO) */
-static const uint8_t SND_N[3] = {5, 11, 9};          /* how many complete sounds each layer has */
-static const char *const SND_NAME[3][11] = {
-    {"AURORA WASH", "GLASS HALL", "DISTANT ORGAN", "DEEP CHOIR", "BLACK HOLE"},
-    {"STARLIGHT", "SOFT CHIMES", "SONAR", "DRY WOOD", "DEEP GONG", "CRYSTAL", "SINGING BOWL", "STEEL PAN", "BEACON", "SAW PLUCK", "SQUARE PLUCK"},
-    {"DEEP SUB", "HOLLOW TRIANGLE", "SLOW DRONE", "SOFT PULSE", "VOID", "REACTOR", "ORGAN HUM", "THRUM", "BREATH"},
+static const uint8_t SND_N[3] = {12, 12, 12};          /* how many complete sounds each layer has */
+static const char *const SND_NAME[3][12] = {
+    {"AURORA WASH", "GLASS HALL", "DISTANT ORGAN", "DEEP CHOIR", "BLACK HOLE", "VOICES", "RHODES", "RED GIANT", "PULSAR", "NOVA", "COMET", "EXPLORER"},
+    {"STARLIGHT", "SOFT CHIMES", "SONAR", "DRY WOOD", "DEEP GONG", "CRYSTAL", "SINGING BOWL", "STEEL PAN", "BEACON", "SAW PLUCK", "SQUARE PLUCK", "SCAN"},
+    {"DEEP SUB", "HOLLOW TRIANGLE", "SLOW DRONE", "SOFT PULSE", "VOID", "REACTOR", "ORGAN HUM", "THRUM", "BREATH", "TIDAL", "SINGULARITY", "SCRAPER"},
 };
-static const char *const SND_DESC[3][11] = {
-    {"WIDE, WARM SAW WASH", "COLD FM, BELL OVERTONES", "HOLLOW, DARK AND FAR", "SLOW, SUNG VOWELS", "VERY LOW, DARK, HEAVY"},
-    {"HIGH, LONG, GLASSY", "THE CLASSIC BELL", "SHORT, DRY BLIPS", "LOW, QUICK MARIMBA", "DEEP, LONG BLOOM", "HIGH, PURE RING", "SLOW BLOOM, LONG RING", "WARM, BRIGHT, SHORT", "PURE, DISTANT PING", "SHARP, BUZZY, SHORT", "HOLLOW, SHARP, SHORT"},
-    {"PURE, LOW SINE", "ROUND AND HOLLOW", "LOW, SOFT SAW", "SOFT SQUARE", "BEATING, VERY LOW", "SAW AND SQUARE", "WARM LOW DRAWBARS", "SOFT, BUZZING SAWS", "SLOW SWELLING SINE"},
+static const char *const SND_DESC[3][12] = {
+    {"WIDE, WARM SAW WASH", "COLD FM, BELL OVERTONES", "HOLLOW, DARK AND FAR", "SLOW, SUNG VOWELS", "VERY LOW, DARK, HEAVY", "SOFT, SUNG AND WARM", "WARM ELECTRIC PIANO", "WARM, SLOW AND LOW", "THIN, GLASSY, SHIMMERING", "WIDE, BRIGHT BLOOM", "AIRY, LIKE A WIND", "SLOW, GRITTY FUZZ SWELL"},
+    {"HIGH, LONG, GLASSY", "THE CLASSIC BELL", "SHORT, DRY BLIPS", "LOW, QUICK MARIMBA", "DEEP, LONG BLOOM", "HIGH, PURE RING", "SLOW BLOOM, LONG RING", "WARM, BRIGHT, SHORT", "PURE, DISTANT PING", "SHARP, BUZZY, SHORT", "HOLLOW, SHARP, SHORT", "BRIGHT SURVEY PING"},
+    {"PURE, LOW SINE", "ROUND AND HOLLOW", "LOW, SOFT SAW", "SOFT SQUARE", "BEATING, VERY LOW", "SAW AND SQUARE", "WARM LOW DRAWBARS", "SOFT, BUZZING SAWS", "SLOW SWELLING SINE", "SLOW ROLLING SINE", "VERY LOW, DARK", "GROWLING, DRIVEN SAWS"},
 };
 static const uint8_t SND_PAR[3][3] = {{P_PADTONE, P_BRIGHT, P_SWELL}, {P_BELLTYPE, P_BTONE, P_BOCT}, {P_BASSTYPE, P_BASSOCT, P_GLIDE}};
-static const int8_t SND_VAL[3][11][3] = {
-    {{3, 60, 70}, {4, 70, 80}, {5, 25, 85}, {2, 30, 90}, {0, 15, 95}},   /* Aurora, Glass, Hollow, Choir, Abyss; bright, swell */
-    {{1, 70, 1}, {0, 40, 0}, {2, 55, 0}, {3, 30, -1}, {4, 35, -1}, {5, 75, 1}, {6, 40, 0}, {7, 50, 0}, {8, 25, 1}, {9, 60, 0}, {10, 45, 0}},   /* Glass, Chime, Plink, Wood, Gong, Crystal, Bowl, Steel, Beacon, Saw, Square; tone, octave */
-    {{0, 0, 30}, {1, 0, 20}, {2, -1, 50}, {3, 0, 10}, {4, -1, 40}, {5, 0, 15}, {6, 0, 25}, {7, -1, 35}, {8, 0, 45}},   /* Sub, Triangle, Drone, Pulse, Void, Reactor, Hum, Thrum, Breath; octave, glide */
+static const int8_t SND_VAL[3][12][3] = {
+    {{3, 60, 70}, {4, 70, 80}, {5, 25, 85}, {2, 30, 90}, {0, 15, 95}, {1, 50, 60}, {6, 50, 50}, {7, 35, 85}, {8, 75, 40}, {9, 80, 90}, {10, 55, 60}, {11, 45, 95}},   /* Aurora, Glass, Hollow, Choir, Abyss; bright, swell */
+    {{1, 70, 1}, {0, 40, 0}, {2, 55, 0}, {3, 30, -1}, {4, 35, -1}, {5, 75, 1}, {6, 40, 0}, {7, 50, 0}, {8, 25, 1}, {9, 60, 0}, {10, 45, 0}, {11, 65, 1}},   /* Glass, Chime, Plink, Wood, Gong, Crystal, Bowl, Steel, Beacon, Saw, Square; tone, octave */
+    {{0, 0, 30}, {1, 0, 20}, {2, -1, 50}, {3, 0, 10}, {4, -1, 40}, {5, 0, 15}, {6, 0, 25}, {7, -1, 35}, {8, 0, 45}, {9, 0, 40}, {10, -1, 50}, {11, 0, 20}},   /* Sub, Triangle, Drone, Pulse, Void, Reactor, Hum, Thrum, Breath; octave, glide */
 };
 static int snd_layer(int b) { return b == B_ENV ? 0 : b == B_ARP ? 1 : 2; }
 static void cycle_sound(int b)
@@ -881,8 +881,9 @@ static int32_t tide_px(void);
 /* the centre: a body that follows the pad's colour (the Colour knob): a star for the Rhodes, Voices and Choir, a nebula for the Aurora, a
  * neutron star for the Glass, a ring nebula for the Hollow and a black hole for the Abyss. All turn with the drift; tl is the tide's
  * brightness, 5..16. One or two square roots a pixel, a few more for the nebula's blobs. */
-enum { BODY_STAR, BODY_NEBULA, BODY_NEUTRON, BODY_RING, BODY_HOLE };
-static int body_of(int tone) { return tone == 3 ? BODY_NEBULA : tone == 4 ? BODY_NEUTRON : tone == 5 ? BODY_RING : tone == 0 ? BODY_HOLE : BODY_STAR; }
+enum { BODY_STAR, BODY_NEBULA, BODY_NEUTRON, BODY_RING, BODY_HOLE, BODY_GIANT, BODY_PULSAR, BODY_NOVA, BODY_COMET, BODY_PLANET };
+static int body_of(int tone) { return tone == 3 ? BODY_NEBULA : tone == 4 ? BODY_NEUTRON : tone == 5 ? BODY_RING : tone == 0 ? BODY_HOLE
+                                                                                                                                                                                    : tone == 7 ? BODY_GIANT : tone == 8 ? BODY_PULSAR : tone == 9 ? BODY_NOVA : tone == 10 ? BODY_COMET : tone == 11 ? BODY_PLANET : BODY_STAR; }
 
 static float ring_cov(float ru, float rv, float ra, float rb)   /* an ellipse's line, about 1.3 px wide: coverage 0..1 */
 {
@@ -969,6 +970,78 @@ static void draw_wheel(float turn, int tl)
                 cov = fm_clampf(2.0f - d, 0.0f, 1.0f);
                 if (cov > 0.0f)
                     px_blend(CX + x, CY + y, K_FROST, (uint32_t)(cov * 16.0f + 0.5f));
+            } else if (body == BODY_GIANT) {                                   /* a red giant: a big, soft, mottled disc that swells and settles, a dim corona */
+                const float rr = WH_RIM * (0.62f + 0.03f * fm_sinf(a * 4.0f));
+                if (d < rr + 1.0f) {
+                    float limb = 1.0f - d / rr, mot = 0.75f + 0.25f * fm_sinf(fx * 0.55f + a * 3.0f) * fm_sinf(fy * 0.5f - a * 2.0f);
+                    cov = fm_clampf(rr + 0.5f - d, 0.0f, 1.0f);
+                    px_blend(CX + x, CY + y, mix(RGB(150, 40, 18), RGB(255, 170, 90), (int)(fm_clampf(limb * 1.4f, 0.0f, 1.0f) * mot * 16.0f + 0.5f)),
+                             (uint32_t)(cov * (11.0f + (float)tl * 0.3f) + 0.5f));
+                } else if (d < WH_RIM * 0.92f) {
+                    g = 1.0f - (d - rr) / (WH_RIM * 0.92f - rr);
+                    px_blend(CX + x, CY + y, RGB(200, 70, 30), (uint32_t)(g * g * 5.0f + 0.5f));
+                }
+            } else if (body == BODY_PULSAR) {                                  /* a small violet core, one wide lighthouse beam, and rings going out */
+                const float cb = fm_cosf(a * 3.0f), sb = fm_sinf(a * 3.0f), fr = a * 0.5f - (float)(int)(a * 0.5f);
+                float u = fx * cb + fy * sb, v = fy * cb - fx * sb, rg = fr * WH_RIM * 0.95f;
+                if (u > 2.0f) {
+                    float wd = 1.2f + 0.18f * u;
+                    cov = fm_clampf(1.1f - fm_fabsf(v) / wd, 0.0f, 1.0f) * (1.0f - u / (WH_RIM * 1.05f));
+                    if (cov > 0.0f)
+                        px_blend(CX + x, CY + y, RGB(200, 150, 255), (uint32_t)(cov * 14.0f + 0.5f));
+                }
+                cov = fm_clampf(1.2f - fm_fabsf(d - rg), 0.0f, 1.0f) * (1.0f - fr);
+                if (cov > 0.0f)
+                    px_blend(CX + x, CY + y, RGB(150, 110, 240), (uint32_t)(cov * 11.0f + 0.5f));
+                if (d < WH_RIM * 0.3f) {
+                    g = 1.0f - d / (WH_RIM * 0.3f);
+                    px_blend(CX + x, CY + y, RGB(190, 130, 255), (uint32_t)(g * g * 12.0f + 0.5f));
+                }
+                cov = fm_clampf(2.4f - d, 0.0f, 1.0f);
+                if (cov > 0.0f)
+                    px_blend(CX + x, CY + y, K_FROST, (uint32_t)(cov * 16.0f + 0.5f));
+            } else if (body == BODY_NOVA) {                                    /* a supernova remnant: a knotted shell that goes out and fades, a hot white core */
+                const float fr = a * 0.25f - (float)(int)(a * 0.25f), rr = WH_RIM * (0.18f + 0.72f * fr);
+                float t = (d - rr) / 3.5f, knots = 0.7f + 0.3f * fm_sinf(fx * 0.6f + fy * 0.4f + a * 3.0f) * fm_sinf(fy * 0.55f - fx * 0.2f);
+                cov = fm_clampf(1.0f - fm_fabsf(t), 0.0f, 1.0f);
+                if (cov > 0.0f)
+                    px_blend(CX + x, CY + y, mix(RGB(255, 120, 50), RGB(110, 170, 255), (int)(fm_clampf(t * 0.5f + 0.5f, 0.0f, 1.0f) * 16.0f + 0.5f)),
+                             (uint32_t)(cov * knots * (1.0f - fr * 0.8f) * (11.0f + (float)tl * 0.3f) + 0.5f));
+                if (d < rr) {
+                    g = 1.0f - d / rr;
+                    px_blend(CX + x, CY + y, RGB(255, 180, 120), (uint32_t)(g * g * 3.0f * (1.0f - fr) + 0.5f));
+                }
+                cov = fm_clampf(3.0f - d, 0.0f, 1.0f);
+                if (cov > 0.0f)
+                    px_blend(CX + x, CY + y, K_FROST, (uint32_t)(cov * 16.0f + 0.5f));
+            } else if (body == BODY_COMET) {                                   /* a comet on a small orbit, its tail pointing away from the middle */
+                const float hx = fm_cosf(a * 0.8f) * WH_RIM * 0.38f, hy = fm_sinf(a * 0.8f) * WH_RIM * 0.38f, dl = fm_sqrtf(hx * hx + hy * hy);
+                const float ux = hx / dl, uy = hy / dl, L = WH_RIM * 1.0f;
+                float px = fx - hx, py = fy - hy, al = px * ux + py * uy, pe = fm_fabsf(py * ux - px * uy), hd = fm_sqrtf(px * px + py * py);
+                if (al > 0.0f && al < L) {
+                    cov = fm_clampf(1.1f - pe / (1.2f + 0.16f * al), 0.0f, 1.0f) * (1.0f - al / L);
+                    if (cov > 0.0f)
+                        px_blend(CX + x, CY + y, RGB(150, 210, 255), (uint32_t)(cov * 15.0f + 0.5f));
+                }
+                if (hd < 6.0f) {
+                    g = 1.0f - hd / 6.0f;
+                    px_blend(CX + x, CY + y, RGB(190, 230, 255), (uint32_t)(g * g * 8.0f + 0.5f));
+                }
+                cov = fm_clampf(2.4f - hd, 0.0f, 1.0f);
+                if (cov > 0.0f)
+                    px_blend(CX + x, CY + y, K_FROST, (uint32_t)(cov * 16.0f + 0.5f));
+            } else if (body == BODY_PLANET) {                                  /* a banded planet with a tilted ring, the far half of it behind the planet */
+                const float pr = WH_RIM * 0.42f, tilt = -0.32f + 0.05f * sn, ct = fm_cosf(tilt), st = fm_sinf(tilt), ra = WH_RIM * 0.95f, rb = ra * 0.27f;
+                const float ru = fx * ct + fy * st, rv = fy * ct - fx * st;
+                const float rc = fm_maxf(ring_cov(ru, rv, ra, rb), 0.7f * ring_cov(ru, rv, ra * 0.8f, rb * 0.8f));
+                if (d < pr + 1.0f) {
+                    float lit = fm_clampf(0.55f + (-fx * 0.6f - fy * 0.5f) / pr * 0.45f, 0.1f, 1.0f), band = 0.5f + 0.5f * fm_sinf(fy * 0.95f + 1.2f * fm_sinf(fx * 0.22f + a * 2.0f));
+                    cov = fm_clampf(pr + 0.5f - d, 0.0f, 1.0f);
+                    px_blend(CX + x, CY + y, mix(mix(RGB(120, 70, 40), RGB(222, 180, 120), (int)(band * 16.0f + 0.5f)), K_BG, (int)((1.0f - lit) * 12.0f + 0.5f)),
+                             (uint32_t)(cov * 16.0f + 0.5f));
+                }
+                if (rc > 0.0f && !(d < pr && rv < 0.0f))
+                    px_blend(CX + x, CY + y, RGB(214, 196, 160), (uint32_t)(rc * 11.0f + 0.5f));
             } else {                                                           /* a black hole: a tilted disc round a black horizon, a thin bright ring at its edge */
                 const float tilt = -0.28f + 0.06f * sn, ct = fm_cosf(tilt), st = fm_sinf(tilt), hr = WH_RIM * 0.22f, ra = WH_RIM * 0.92f, rb = ra * 0.26f;
                 float ru = fx * ct + fy * st, rv = fy * ct - fx * st, e = fm_sqrtf((ru / ra) * (ru / ra) + (rv / rb) * (rv / rb)), disc = 0.0f;
