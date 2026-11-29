@@ -48,11 +48,11 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Echo", 0, 100, 45},     {"Echo time", 0, 5, 3},   {"Reverb", 0, 100, 65},   {"Size", 0, 100, 80},
     {"Bright", 0, 100, 40},   {"Swell", 0, 100, 60},    {"Bell tone", 0, 100, 50}, {"Motion", 0, 100, 50},
     {"Tune", -50, 50, 0},     {"MIDI out", 0, 1, 1},    {"Tempo", 30, 120, 72},   {"Root", 0, 11, 2},
-    {"Mode", 0, EN_NMODES - 1, 1}, {"Bell oct", -2, 2, 0}, {"Pad tone", 0, 6, 6},
+    {"Mode", 0, EN_NMODES - 1, 1}, {"Bell oct", -2, 2, 0}, {"Pad tone", 0, 11, 6},
     {"Bass oct", -1, 1, 0},   {"Glide", 0, 100, 20},    {"Fifth", 0, 100, 35},
     {"Swing", 0, 100, 0},     {"Hats", 0, 100, 50},
     {"Mood", -50, 50, 0},     {"Space", -50, 50, 0},
-    {"Bell type", 0, 10, 0},   {"Bass type", 0, 8, 0},
+    {"Bell type", 0, 11, 0},   {"Bass type", 0, 11, 0},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -129,14 +129,14 @@ void en_param_text(int i, int v, char *b)
         s = ONOFF[v ? 1 : 0];
     else if (i == P_PADTONE)
     {
-        static const char *const PT[7] = {"Abyss", "Voices", "Choir", "Aurora", "Glass", "Hollow", "Rhodes"};
-        s = PT[(unsigned)v < 7u ? v : 0];
+        static const char *const PT[12] = {"Abyss", "Voices", "Choir", "Aurora", "Glass", "Hollow", "Rhodes", "Solar", "Pulsar", "Nova", "Drift", "Explorer"};
+        s = PT[(unsigned)v < 12u ? v : 0];
     } else if (i == P_BELLTYPE) {
-        static const char *const BT[11] = {"Chime", "Glass", "Plink", "Wood", "Gong", "Crystal", "Bowl", "Steel", "Beacon", "Saw", "Square"};
-        s = BT[(unsigned)v < 11u ? v : 0];
+        static const char *const BT[12] = {"Chime", "Glass", "Plink", "Wood", "Gong", "Crystal", "Bowl", "Steel", "Beacon", "Saw", "Square", "Scan"};
+        s = BT[(unsigned)v < 12u ? v : 0];
     } else if (i == P_BASSTYPE) {
-        static const char *const BS[9] = {"Sub", "Triangle", "Drone", "Pulse", "Void", "Reactor", "Hum", "Thrum", "Breath"};
-        s = BS[(unsigned)v < 9u ? v : 0];
+        static const char *const BS[12] = {"Sub", "Triangle", "Drone", "Pulse", "Void", "Reactor", "Hum", "Thrum", "Breath", "Tidal", "Singularity", "Scraper"};
+        s = BS[(unsigned)v < 12u ? v : 0];
     }
     else if (i == P_MODE)
         s = EN_MODE_NAME[(unsigned)v < EN_NMODES ? v : 0];
@@ -637,7 +637,7 @@ typedef struct {
     float fc;                                   /* the pad bus's low-pass, octaves from the weather's */
 } anchor_t;
 #define NANCHOR 6
-#define NLAND 6
+#define NLAND 11
 static const anchor_t LAND[NLAND][NANCHOR] = {
     {   /* "Rhodes": AMB-1's Rhodes at the center, its neighbours around it */
         {"Rhodes", 0, 1.0f, 0.50f, 0.50f, 1.0f, 1.0f, 0.12f, 0.0f, 1.0f, 0.45f, 0.0f},
@@ -687,8 +687,48 @@ static const anchor_t LAND[NLAND][NANCHOR] = {
         {"Shadow", 0, 1.0f, 0.15f, 0.30f, 0.55f, 0.8f, 0.12f, 0.0f, 1.0f, 0.45f, -1.0f},
         {"Horizon", 0, 0.5f, 0.55f, 0.10f, 0.8f, 0.9f, 0.08f, 0.0f, 1.0f, 0.45f, -0.7f},
     },
+    {   /* "Solar": a red giant's, warm and slow: soft formants with a part saw, the bus a little dark */
+        {"Ember", 1, 1.0f, 0.50f, 0.50f, 1.0f, 1.0f, 0.12f, 0.0f, 1.1f, 0.55f, -0.2f},
+        {"Corona", 1, 1.0f, 0.85f, 0.70f, 1.0f, 1.0f, 0.12f, 0.2f, 0.9f, 0.7f, 0.1f},
+        {"Flare", 1, 1.0f, 0.20f, 0.85f, 1.0f, 1.0f, 0.12f, 0.35f, 0.8f, 0.8f, 0.2f},
+        {"Cinder", 1, 1.0f, 0.80f, 0.20f, 1.0f, 1.0f, 0.12f, -0.3f, 1.3f, 0.4f, -0.4f},
+        {"Glow", 1, 1.0f, 0.15f, 0.30f, 1.0f, 1.0f, 0.12f, 0.0f, 1.0f, 0.6f, -0.1f},
+        {"Dusk", 1, 1.0f, 0.55f, 0.95f, 1.0f, 1.0f, 0.12f, -0.4f, 1.2f, 0.5f, -0.3f},
+    },
+    {   /* "Pulsar": thin, glassy and high, the modulator a ratio of 4 to 5, a gentle shimmer */
+        {"Beam", 0, 4.0f, 0.50f, 0.50f, 0.5f, 1.6f, 0.02f, 0.0f, 1.0f, 0.45f, 0.6f},
+        {"Spin", 0, 5.0f, 0.85f, 0.70f, 0.4f, 1.5f, 0.0f, 0.0f, 1.0f, 0.45f, 0.7f},
+        {"Tick", 0, 3.0f, 0.20f, 0.85f, 0.6f, 1.4f, 0.03f, 0.0f, 1.0f, 0.45f, 0.5f},
+        {"Flash", 0, 4.5f, 0.80f, 0.20f, 0.45f, 1.8f, 0.0f, 0.0f, 1.0f, 0.45f, 0.8f},
+        {"Echo", 0, 2.0f, 0.15f, 0.30f, 0.5f, 1.3f, 0.04f, 0.0f, 1.0f, 0.45f, 0.4f},
+        {"Cycle", 0, 5.0f, 0.55f, 0.10f, 0.35f, 1.6f, 0.0f, 0.0f, 1.0f, 0.45f, 0.6f},
+    },
+    {   /* "Nova": wide and bright, an open wash with the saw up, the bus lifted */
+        {"Flash", 1, 1.0f, 0.50f, 0.50f, 1.0f, 1.0f, 0.12f, 0.4f, 0.6f, 1.0f, 0.5f},
+        {"Shell", 1, 1.0f, 0.85f, 0.70f, 1.0f, 1.0f, 0.12f, 0.5f, 0.55f, 1.0f, 0.6f},
+        {"Burst", 1, 1.0f, 0.20f, 0.85f, 1.0f, 1.0f, 0.12f, 0.3f, 0.65f, 0.95f, 0.4f},
+        {"Remnant", 1, 1.0f, 0.80f, 0.20f, 1.0f, 1.0f, 0.12f, 0.1f, 0.8f, 0.9f, 0.3f},
+        {"Spark", 1, 1.0f, 0.15f, 0.30f, 1.0f, 1.0f, 0.12f, 0.45f, 0.6f, 1.0f, 0.55f},
+        {"Fade", 1, 1.0f, 0.55f, 0.95f, 1.0f, 1.0f, 0.12f, 0.0f, 0.9f, 0.8f, 0.2f},
+    },
+    {   /* "Drift": airy and thin, odd harmonics at a low index, the bus a little bright: a wind */
+        {"Breeze", 0, 3.0f, 0.50f, 0.50f, 0.35f, 1.2f, 0.0f, 0.0f, 1.0f, 0.45f, 0.2f},
+        {"Gust", 0, 5.0f, 0.85f, 0.70f, 0.3f, 1.4f, 0.0f, 0.0f, 1.0f, 0.45f, 0.4f},
+        {"Whisper", 0, 1.0f, 0.20f, 0.85f, 0.25f, 1.0f, 0.0f, 0.0f, 1.0f, 0.45f, 0.1f},
+        {"Dust", 0, 3.0f, 0.80f, 0.20f, 0.4f, 1.1f, 0.02f, 0.0f, 1.0f, 0.45f, 0.3f},
+        {"Tail", 0, 2.0f, 0.15f, 0.30f, 0.3f, 1.2f, 0.0f, 0.0f, 1.0f, 0.45f, 0.0f},
+        {"Orbit", 0, 4.0f, 0.55f, 0.10f, 0.3f, 1.3f, 0.0f, 0.0f, 1.0f, 0.45f, 0.3f},
+    },
+    {   /* "Explorer": a slow fuzz swell, a saw with its edges up and hard-driven FM under it, the bus open */
+        {"Landfall", 1, 1.0f, 0.50f, 0.50f, 1.0f, 1.0f, 0.12f, 0.1f, 0.6f, 1.0f, 0.1f},
+        {"Survey", 0, 1.0f, 0.85f, 0.70f, 1.3f, 1.4f, 0.30f, 0.0f, 1.0f, 0.45f, 0.2f},
+        {"Ridge", 1, 1.0f, 0.20f, 0.85f, 1.0f, 1.0f, 0.12f, -0.2f, 0.7f, 1.0f, 0.0f},
+        {"Scrape", 0, 2.0f, 0.80f, 0.20f, 1.4f, 1.2f, 0.35f, 0.0f, 1.0f, 0.45f, 0.1f},
+        {"Canyon", 1, 1.0f, 0.15f, 0.30f, 1.0f, 1.0f, 0.12f, -0.4f, 0.8f, 0.9f, -0.1f},
+        {"Signal", 0, 3.0f, 0.55f, 0.10f, 1.1f, 1.5f, 0.25f, 0.0f, 1.0f, 0.45f, 0.3f},
+    },
 };
-static int pad_land_of(int v) { return v == 0 ? NLAND - 1 : v == 1 ? 1 : v >= 3 && v <= 5 ? v - 1 : 0; }   /* the Colour's landscape (2 is the Choir) */
+static int pad_land_of(int v) { return v == 0 ? 5 : v == 1 ? 1 : v >= 3 && v <= 5 ? v - 1 : v >= 7 && v - 1 < NLAND ? v - 1 : 0; }   /* the Colour's landscape (2 is the Choir) */
 static int land_now;                            /* the landscape (Pad tone, set by the piece) */
 static struct {
     walker_t sx, sy, wx, wy;                    /* the season's region and the weather's drift about it */
@@ -1038,6 +1078,7 @@ typedef struct {
 static bell_t bell[NBELL];
 static float bell_vol, btone;
 static int btype, bass_type;                    /* the bells' and the bass' sound (P_BELLTYPE, P_BASSTYPE) */
+static float bass_lf2;                          /* the Tidal's, slower */
 static float bass_lf;                           /* the Breath's swell, in turns */
 static float bass_ph2;                          /* the Void's second sine, a few cents off the first */
 static float bass_lp;                           /* the soft saw's and pulse's low-pass */
@@ -1602,13 +1643,20 @@ static void bell_voice(int l, int n, float vel, int32_t wait)
         v->minc = v->cinc;
         v->idx *= 0.15f;
         v->adec = fm_expf(-6.9f / (t60 * 2.0f * EN_SR));
-    } else if (btype >= 9) {                    /* Saw, Square: a plucked synth note, a hard strike and a short release.
+    } else if (btype == 9 || btype == 10) {      /* Saw, Square: a plucked synth note, a hard strike and a short release.
                                                  * idx is not an FM index here but the filter's opening, and it closes fast */
         v->idx = 0.25f + 0.75f * tone;
         v->idec = fm_expf(-6.9f / (0.28f * EN_SR));
         v->adec = fm_expf(-6.9f / (fm_clampf(0.35f + 0.5f * tone, 0.35f, 0.9f) * EN_SR));
         v->arate = 1.0f / (0.0015f * EN_SR);
         v->amp *= 2.5f;
+    } else if (btype == 11) {                   /* Scan: a bright survey ping, the modulator a hair off three times the carrier (a shimmer), struck sharp, gone quickly */
+        v->minc = v->cinc * 3.01f;
+        v->idx *= 1.1f;
+        v->adec = fm_expf(-6.9f / (t60 * 0.5f * EN_SR));
+        v->idec = fm_expf(-6.9f / (0.5f * EN_SR));
+        v->arate *= 2.0f;
+        v->amp *= 1.6f;
     }
     p = (LOOP_PAN[l] + 1.0f) * (FM_PI / 4.0f);
     v->gl = fm_cosf(p);
@@ -3670,7 +3718,7 @@ static void render_bass(uint32_t n)
 {
     uint32_t j;
     const float g = bass_vol * 0.6f * cd.g[L_BASS], tgt = bass.lin;   /* AMB-1: 0.42 */
-    float ph = bass.ph, ph2 = bass_ph2, lf = bass_lf, amp = bass.amp, inc;
+    float ph = bass.ph, ph2 = bass_ph2, lf = bass_lf, lf2 = bass_lf2, amp = bass.amp, inc;
     if (amp < 1e-5f && tgt <= 0.0f) {
         bass.amp = 0.0f;
         en_bass_level = 0.0f;
@@ -3702,6 +3750,16 @@ static void render_bass(uint32_t n)
             x = bass_lp * 0.6f + sine(ph * 0.5f + 0.25f) * 0.4f;
         } else if (bass_type == 8) {             /* Breath: the sine and its sub, swelling and falling slowly, once in about three seconds */
             x = (sine(ph) * 0.75f + sine(ph * 0.5f + 0.25f) * 0.45f) * (0.55f + 0.45f * sine(lf));
+        } else if (bass_type == 9) {             /* Tidal: a low sine rolling in and out, once in about nine seconds */
+            x = (sine(ph) * 0.8f + sine(ph * 0.5f + 0.25f) * 0.35f) * (0.5f + 0.5f * sine(lf2));
+        } else if (bass_type == 10) {            /* Singularity: the octave below, nearly pure, with a faint second above it */
+            x = sine(ph * 0.5f + 0.25f) * 0.95f + sine(ph) * 0.22f;
+        } else if (bass_type == 11) {            /* Scraper: two saws a few cents apart, driven into a hard clip and then softened, a growl over the sub */
+            const float t2 = ph2 - (float)(int)ph2;
+            float y = ((2.0f * t - 1.0f) + (2.0f * t2 - 1.0f)) * 1.3f;
+            y = y > 1.0f ? 1.0f : y < -1.0f ? -1.0f : y;
+            bass_lp += (y - bass_lp) * lpa * 1.4f;
+            x = bass_lp * 0.5f + sine(ph * 0.5f + 0.25f) * 0.4f;
         } else                                   /* Sub: AMB-1's own */
             x = sine(ph) * 0.75f + sine(ph * 0.5f + 0.25f) * 0.45f + sine(ph * 2.0f) * 0.12f;
         ph += inc;
@@ -3710,6 +3768,9 @@ static void render_bass(uint32_t n)
         ph2 += inc * 1.0035f;
         if (ph2 >= 2.0f)
             ph2 -= 2.0f;
+        lf2 += 0.11f * (1.0f / EN_SR);
+        if (lf2 >= 1.0f)
+            lf2 -= 1.0f;
         lf += 0.33f * (1.0f / EN_SR);            /* the Breath's slow swell */
         if (lf >= 1.0f)
             lf -= 1.0f;
@@ -3722,6 +3783,7 @@ static void render_bass(uint32_t n)
     bass.ph = ph;
     bass_ph2 = ph2;
     bass_lf = lf;
+    bass_lf2 = lf2;
     bass.amp = amp;
     en_bass_level = amp;
 }
@@ -3790,7 +3852,7 @@ static void render_bells(uint32_t n)
         }
         for (; j < n; j++) {
             float x;
-            if (btype >= 9) {                    /* a saw or a square through a low-pass that closes as it rings */
+            if (btype == 9 || btype == 10) {      /* a saw or a square through a low-pass that closes as it rings */
                 const float w = btype == 9 ? 2.0f * cph - 1.0f : (cph < 0.5f ? 1.0f : -1.0f);
                 v->lp += (w - v->lp) * fm_minf(0.12f + 0.6f * idx * idx, 0.9f);
                 x = v->lp * amp * att * g;
