@@ -129,7 +129,7 @@ void en_param_text(int i, int v, char *b)
         s = ONOFF[v ? 1 : 0];
     else if (i == P_PADTONE)
     {
-        static const char *const PT[12] = {"Abyss", "Voices", "Choir", "Aurora", "Glass", "Hollow", "Rhodes", "Solar", "Pulsar", "Nova", "Drift", "Explorer"};
+        static const char *const PT[12] = {"Abyss", "Wormhole", "Binary", "Aurora", "Glass", "Hollow", "Quasar", "Solar", "Pulsar", "Nova", "Drift", "Explorer"};
         s = PT[(unsigned)v < 12u ? v : 0];
     } else if (i == P_BELLTYPE) {
         static const char *const BT[12] = {"Chime", "Glass", "Plink", "Wood", "Gong", "Crystal", "Bowl", "Steel", "Beacon", "Saw", "Square", "Scan"};
@@ -637,23 +637,23 @@ typedef struct {
     float fc;                                   /* the pad bus's low-pass, octaves from the weather's */
 } anchor_t;
 #define NANCHOR 6
-#define NLAND 11
+#define NLAND 12
 static const anchor_t LAND[NLAND][NANCHOR] = {
-    {   /* "Rhodes": AMB-1's Rhodes at the center, its neighbours around it */
-        {"Rhodes", 0, 1.0f, 0.50f, 0.50f, 1.0f, 1.0f, 0.12f, 0.0f, 1.0f, 0.45f, 0.0f},
-        {"Glass", 0, 2.0f, 0.85f, 0.70f, 0.8f, 1.4f, 0.05f, 0.0f, 1.0f, 0.45f, 0.3f},      /* the modulator an octave up: hollow, glassy */
-        {"Reed", 0, 3.0f, 0.20f, 0.85f, 0.55f, 0.8f, 0.0f, 0.0f, 1.0f, 0.45f, -0.2f},      /* a twelfth: odd harmonics, a soft reed */
-        {"Wurli", 0, 1.0f, 0.80f, 0.20f, 1.4f, 1.5f, 0.25f, 0.0f, 1.0f, 0.45f, 0.4f},      /* the same pair, driven harder: a bark */
-        {"Oh", 1, 1.0f, 0.15f, 0.30f, 1.0f, 1.0f, 0.12f, -0.3f, 1.3f, 0.3f, -0.3f},        /* a dark, soft vowel */
-        {"Ah", 1, 1.0f, 0.50f, 0.95f, 1.0f, 1.0f, 0.12f, 0.2f, 0.85f, 0.6f, 0.3f},         /* an open one */
+    {   /* "Quasar": bright, driving and intense: hard FM at the carrier's own pitch and an octave up, a high index, the bus lifted */
+        {"Core", 0, 1.0f, 0.50f, 0.50f, 1.3f, 1.3f, 0.25f, 0.0f, 1.0f, 0.45f, 0.4f},
+        {"Jet", 0, 2.0f, 0.85f, 0.70f, 1.1f, 1.6f, 0.15f, 0.0f, 1.0f, 0.45f, 0.6f},
+        {"Disc", 0, 1.0f, 0.20f, 0.85f, 1.0f, 1.2f, 0.20f, 0.0f, 1.0f, 0.45f, 0.3f},
+        {"Beam", 0, 3.0f, 0.80f, 0.20f, 0.9f, 1.5f, 0.10f, 0.0f, 1.0f, 0.45f, 0.7f},
+        {"Flare", 0, 2.0f, 0.15f, 0.30f, 1.4f, 1.4f, 0.30f, 0.0f, 1.0f, 0.45f, 0.5f},
+        {"Blaze", 1, 1.0f, 0.50f, 0.95f, 1.0f, 1.0f, 0.12f, 0.4f, 0.7f, 0.9f, 0.5f},
     },
-    {   /* "Voices": AMB-1's Voices at the center */
-        {"Ah", 1, 1.0f, 0.50f, 0.50f, 1.0f, 1.0f, 0.12f, 0.0f, 1.0f, 0.45f, 0.0f},
-        {"Oh", 1, 1.0f, 0.15f, 0.35f, 1.0f, 1.0f, 0.12f, -0.35f, 1.25f, 0.3f, -0.4f},
-        {"Ee", 1, 1.0f, 0.85f, 0.65f, 1.0f, 1.0f, 0.12f, 0.45f, 0.7f, 0.6f, 0.3f},
-        {"Hum", 1, 1.0f, 0.30f, 0.90f, 1.0f, 1.0f, 0.12f, -0.5f, 1.5f, 0.15f, -0.7f},      /* a closed mouth */
-        {"Glass", 0, 2.0f, 0.80f, 0.15f, 0.7f, 1.2f, 0.05f, 0.0f, 1.0f, 0.45f, 0.2f},
-        {"Rhodes", 0, 1.0f, 0.55f, 0.10f, 1.0f, 1.0f, 0.12f, 0.0f, 1.0f, 0.45f, 0.0f},
+    {   /* "Wormhole": swirling and phasing: open vowels moving through each other, a part saw, the bus a little bright */
+        {"Mouth", 1, 1.0f, 0.50f, 0.50f, 1.0f, 1.0f, 0.12f, 0.0f, 0.9f, 0.6f, 0.2f},
+        {"Throat", 1, 1.0f, 0.15f, 0.35f, 1.0f, 1.0f, 0.12f, -0.35f, 1.25f, 0.5f, 0.0f},
+        {"Spiral", 1, 1.0f, 0.85f, 0.65f, 1.0f, 1.0f, 0.12f, 0.45f, 0.7f, 0.7f, 0.4f},
+        {"Fold", 1, 1.0f, 0.30f, 0.90f, 1.0f, 1.0f, 0.12f, -0.5f, 1.5f, 0.4f, -0.1f},
+        {"Echo", 0, 2.0f, 0.80f, 0.15f, 0.7f, 1.2f, 0.05f, 0.0f, 1.0f, 0.45f, 0.3f},
+        {"Exit", 0, 1.005f, 0.55f, 0.10f, 0.8f, 1.0f, 0.12f, 0.0f, 1.0f, 0.45f, 0.4f},
     },
     {   /* "Aurora": a wide, warm wash, the Voices' formant colour with the saw all the way up (the space pad) */
         {"Dawn", 1, 1.0f, 0.50f, 0.50f, 1.0f, 1.0f, 0.12f, 0.1f, 0.75f, 0.9f, 0.3f},
@@ -727,8 +727,16 @@ static const anchor_t LAND[NLAND][NANCHOR] = {
         {"Canyon", 1, 1.0f, 0.15f, 0.30f, 1.0f, 1.0f, 0.12f, -0.4f, 0.8f, 0.9f, -0.1f},
         {"Signal", 0, 3.0f, 0.55f, 0.10f, 1.1f, 1.5f, 0.25f, 0.0f, 1.0f, 0.45f, 0.3f},
     },
+    {   /* "Binary": two voices a hair apart, beating slowly: the modulator a little off the carrier and its octave, a low index */
+        {"Primary", 0, 1.004f, 0.50f, 0.50f, 0.6f, 1.0f, 0.10f, 0.0f, 1.0f, 0.45f, 0.0f},
+        {"Companion", 0, 2.008f, 0.85f, 0.70f, 0.5f, 1.2f, 0.05f, 0.0f, 1.0f, 0.45f, 0.2f},
+        {"Orbit", 0, 1.0f, 0.20f, 0.85f, 0.7f, 1.0f, 0.12f, 0.0f, 1.0f, 0.45f, -0.1f},
+        {"Eclipse", 0, 0.996f, 0.80f, 0.20f, 0.6f, 0.9f, 0.08f, 0.0f, 1.0f, 0.45f, -0.2f},
+        {"Tide", 0, 1.5f, 0.15f, 0.30f, 0.5f, 1.1f, 0.05f, 0.0f, 1.0f, 0.45f, 0.1f},
+        {"Pair", 0, 3.01f, 0.55f, 0.10f, 0.4f, 1.0f, 0.0f, 0.0f, 1.0f, 0.45f, 0.1f},
+    },
 };
-static int pad_land_of(int v) { return v == 0 ? 5 : v == 1 ? 1 : v >= 3 && v <= 5 ? v - 1 : v >= 7 && v - 1 < NLAND ? v - 1 : 0; }   /* the Colour's landscape (2 is the Choir) */
+static int pad_land_of(int v) { return v == 0 ? 5 : v == 1 ? 1 : v == 2 ? 11 : v >= 3 && v <= 5 ? v - 1 : v >= 7 && v - 1 < NLAND ? v - 1 : 0; }   /* the Colour's landscape (2 is the Choir) */
 static int land_now;                            /* the landscape (Pad tone, set by the piece) */
 static struct {
     walker_t sx, sy, wx, wy;                    /* the season's region and the weather's drift about it */
@@ -2174,7 +2182,7 @@ static void apply(int p, int v)
     case P_BELLTYPE: btype = v; break;
     case P_BASSTYPE: bass_type = v; break;
     case P_PADTONE:                              /* the landscape: the voices cross over as they did for a new key */
-        choir_on = v == 2;                       /* the Choir keeps the Rhodes landscape's cursor (the pad bus's filter) */
+        choir_on = 0;                       /* the Choir keeps the Rhodes landscape's cursor (the pad bus's filter) */
         land_now = choir_on ? 0 : pad_land_of(v);
         cursor_blend(1, 0.0f);
         {
@@ -2339,7 +2347,7 @@ static void conductor_reset(void)               /* a new piece: the weather and 
     ground_due_at = (40.0f + 30.0f * frand()) * 60.0f;
     reg_now = 0;
     /* the timbre cursor (DESIGN section 4): a season's region, the weather's drift about it; from the center */
-    choir_on = par[P_PADTONE] == 2;
+    choir_on = 0;
     land_now = choir_on ? 0 : pad_land_of(par[P_PADTONE]);
     pad_window();
     /* (the first 8 h render, 2026-11-09: a season of sd 0.22 within +-0.4 parked in a corner for hours and the weather
