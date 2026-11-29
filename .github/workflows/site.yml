@@ -69,6 +69,20 @@ jobs:
           ./build.sh --release "$RELEASE"
           ls -l app/build
 
+      - name: Browser player (Emscripten, the same pinned version as release.yml); optional, the installer is published without it if this fails
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone -q https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" checkout -q a2b92777574c2feda07994cd4f1079a3dfc151f8   # emsdk 6.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.10
+          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.10
+          set +u; source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; set -u
+          emcc --version
+          ./build.sh --web
+          ls -l app/build/emu | head -20
+
       - name: Make the site (installer, download, manual)
         shell: bash
         env:
