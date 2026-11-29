@@ -82,6 +82,7 @@ jobs:
           emcc --version
           ./build.sh --web
           ls -l app/build/emu | head -20
+          python3 tools/theme_emu.py app/build/emu/index.html
 
       - name: Make the site (installer, download, manual)
         shell: bash
