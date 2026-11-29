@@ -1053,34 +1053,55 @@ static void draw_wheel(float turn, int tl)
                 cov = fm_clampf(3.0f - d, 0.0f, 1.0f);
                 if (cov > 0.0f)
                     px_blend(CX + x, CY + y, K_FROST, (uint32_t)(cov * 16.0f + 0.5f));
-            } else if (body == BODY_COMET) {                                   /* a comet on a small orbit, its tail pointing away from the middle */
+            } else if (body == BODY_COMET) {                                   /* a comet close up: a lumpy, cratered nucleus in its coma, a dust tail and a thin blue ion tail, away from the middle */
                 const float hx = fm_cosf(a) * WH_RIM * 0.38f, hy = fm_sinf(a) * WH_RIM * 0.38f, dl = fm_sqrtf(hx * hx + hy * hy);
                 const float ux = hx / dl, uy = hy / dl, L = WH_RIM * 1.0f;
-                float px = fx - hx, py = fy - hy, al = px * ux + py * uy, pe = fm_fabsf(py * ux - px * uy), hd = fm_sqrtf(px * px + py * py);
+                const float px = fx - hx, py = fy - hy, al = px * ux + py * uy, ps = py * ux - px * uy, hd = fm_sqrtf(px * px + py * py);
                 if (al > 0.0f && al < L) {
-                    cov = fm_clampf(1.1f - pe / (1.2f + 0.16f * al), 0.0f, 1.0f) * (1.0f - al / L);
+                    cov = fm_clampf(1.1f - fm_fabsf(ps - 0.05f * al) / (2.4f + 0.2f * al), 0.0f, 1.0f) * (1.0f - al / L);   /* the dust: broad, faint, bending */
                     if (cov > 0.0f)
-                        px_blend(CX + x, CY + y, RGB(150, 210, 255), (uint32_t)(cov * 15.0f + 0.5f));
+                        px_blend(CX + x, CY + y, RGB(215, 205, 185), (uint32_t)(cov * 6.0f + 0.5f));
+                    cov = fm_clampf(1.1f - fm_fabsf(ps) / (1.0f + 0.05f * al), 0.0f, 1.0f) * (1.0f - al / (L * 1.1f));   /* the ions: thin, straight, blue */
+                    if (cov > 0.0f)
+                        px_blend(CX + x, CY + y, RGB(150, 210, 255), (uint32_t)(cov * 14.0f + 0.5f));
                 }
-                if (hd < 6.0f) {
-                    g = 1.0f - hd / 6.0f;
-                    px_blend(CX + x, CY + y, RGB(190, 230, 255), (uint32_t)(g * g * 8.0f + 0.5f));
+                if (hd < 16.0f) {
+                    g = 1.0f - hd / 16.0f;
+                    px_blend(CX + x, CY + y, RGB(170, 220, 255), (uint32_t)(g * g * 8.0f + 0.5f));
                 }
-                cov = fm_clampf(2.4f - hd, 0.0f, 1.0f);
-                if (cov > 0.0f)
-                    px_blend(CX + x, CY + y, K_FROST, (uint32_t)(cov * 16.0f + 0.5f));
-            } else if (body == BODY_PLANET) {                                  /* a banded planet with a tilted ring, the far half of it behind the planet */
-                const float pr = WH_RIM * 0.42f, tilt = -0.32f + 0.05f * sn, ct = fm_cosf(tilt), st = fm_sinf(tilt), ra = WH_RIM * 0.95f, rb = ra * 0.27f;
-                const float ru = fx * ct + fy * st, rv = fy * ct - fx * st;
-                const float rc = fm_maxf(ring_cov(ru, rv, ra, rb), 0.7f * ring_cov(ru, rv, ra * 0.8f, rb * 0.8f));
+                if (hd < 11.0f) {                                              /* the nucleus: an uneven rock, lit from the middle's side, three pits */
+                    const float iv = hd > 0.01f ? 1.0f / hd : 0.0f, c = px * iv, s = py * iv, c2 = c * c - s * s, s2 = 2.0f * c * s;
+                    const float rr = 7.0f * (1.0f + 0.20f * c2 + 0.14f * s * (3.0f - 4.0f * s * s) + 0.09f * s2 - 0.06f * c * (4.0f * c * c - 3.0f));
+                    cov = fm_clampf(rr + 0.5f - hd, 0.0f, 1.0f);
+                    if (cov > 0.0f) {
+                        const float lit = fm_clampf(0.6f + (-ux * px - uy * py) / rr * 0.4f, 0.2f, 1.0f);
+                        float pit = 0.0f, k;
+                        k = fm_sqrtf((px + 2.0f) * (px + 2.0f) + (py + 1.0f) * (py + 1.0f));
+                        pit = fm_maxf(pit, fm_clampf(1.7f - k, 0.0f, 1.0f));
+                        k = fm_sqrtf((px - 2.0f) * (px - 2.0f) + (py - 2.0f) * (py - 2.0f));
+                        pit = fm_maxf(pit, fm_clampf(1.4f - k, 0.0f, 1.0f));
+                        k = fm_sqrtf((px - 1.0f) * (px - 1.0f) + (py + 3.0f) * (py + 3.0f));
+                        pit = fm_maxf(pit, fm_clampf(1.2f - k, 0.0f, 1.0f));
+                        px_blend(CX + x, CY + y, mix(RGB(168, 156, 140), K_BG, (int)((1.0f - lit) * 11.0f + pit * 5.0f + 0.5f)), (uint32_t)(cov * 16.0f + 0.5f));
+                    }
+                }
+            } else if (body == BODY_PLANET) {                                  /* a rocky world: blue seas, green land, brown patches scattered about, its surface turning with the beat, a thin blue air */
+                const float pr = WH_RIM * 0.48f, sp = a * 2.0f;
                 if (d < pr + 1.0f) {
-                    float lit = fm_clampf(0.55f + (-fx * 0.6f - fy * 0.5f) / pr * 0.45f, 0.1f, 1.0f), band = 0.5f + 0.5f * fm_sinf(fy * 0.95f + 1.2f * fm_sinf(fx * 0.22f + a * 2.0f));
+                    const float lit = fm_clampf(0.55f + (-fx * 0.6f - fy * 0.5f) / pr * 0.45f, 0.1f, 1.0f), xs = fx * (1.0f + 0.35f * d2 / (pr * pr));
+                    const float t = fm_sinf(xs * 0.31f + sp + 0.8f * fm_sinf(fy * 0.37f)) + fm_sinf(fy * 0.29f + 1.3f + 0.9f * fm_sinf(xs * 0.23f + sp)) + 0.5f * fm_sinf((xs + fy) * 0.55f + sp);
+                    uint16_t col;
                     cov = fm_clampf(pr + 0.5f - d, 0.0f, 1.0f);
-                    px_blend(CX + x, CY + y, mix(mix(RGB(120, 70, 40), RGB(222, 180, 120), (int)(band * 16.0f + 0.5f)), K_BG, (int)((1.0f - lit) * 12.0f + 0.5f)),
-                             (uint32_t)(cov * 16.0f + 0.5f));
+                    if (t > -0.1f) {
+                        col = fm_sinf(xs * 0.42f + fy * 0.3f + sp) * fm_sinf(fy * 0.38f - xs * 0.22f + 1.0f) > 0.12f ? RGB(140, 104, 64) : RGB(64, 148, 70);
+                    } else {
+                        col = t > -0.35f ? RGB(60, 150, 190) : RGB(30, 92, 176);
+                    }
+                    col = mix(col, K_BG, (int)((1.0f - lit) * 12.0f + 0.5f));
+                    if (d > pr - 2.0f)                                         /* the air at the edge */
+                        col = mix(col, RGB(110, 170, 255), (int)((d - (pr - 2.0f)) * 3.0f * lit + 0.5f));
+                    px_blend(CX + x, CY + y, col, (uint32_t)(cov * 16.0f + 0.5f));
                 }
-                if (rc > 0.0f && !(d < pr && rv < 0.0f))
-                    px_blend(CX + x, CY + y, RGB(214, 196, 160), (uint32_t)(rc * 11.0f + 0.5f));
             } else {                                                           /* a black hole: a tilted disc round a black horizon, a thin bright ring at its edge */
                 const float tilt = -0.28f + 0.06f * sn, ct = fm_cosf(tilt), st = fm_sinf(tilt), hr = WH_RIM * 0.22f, ra = WH_RIM * 0.92f, rb = ra * 0.26f;
                 float ru = fx * ct + fy * st, rv = fy * ct - fx * st, e = fm_sqrtf((ru / ra) * (ru / ra) + (rv / rb) * (rv / rb)), disc = 0.0f;
@@ -1104,6 +1125,31 @@ static void draw_wheel(float turn, int tl)
         }
 }
 
+/* a small body on the ring: a rock, a banded planet or a moon (kind 0, 1, 2; 3 for the bells' little moons), lit from the upper left, its far side dark, a pit
+ * or a band or two where the hash puts them: every one a little different (seed) */
+static void draw_orb(int32_t cx, int32_t cy, int32_t r, uint16_t col, uint32_t seed, int kind)
+{
+    int32_t x, y;
+    const float rf = (float)r + 0.4f;
+    for (y = -r - 1; y <= r + 1; y++)
+        for (x = -r - 1; x <= r + 1; x++) {
+            const float d = fm_sqrtf((float)(x * x + y * y)), cov = fm_clampf(rf + 0.5f - d, 0.0f, 1.0f);
+            uint32_t h;
+            int sh;
+            if (cov <= 0.0f)
+                continue;
+            h = hash(hash(seed * 2654435761u, (uint32_t)(x + 9)), (uint32_t)(y + 9));
+            sh = (int)((1.0f - fm_clampf(0.55f + 0.45f * (-(float)x * 0.7f - (float)y * 0.6f) / rf, 0.0f, 1.0f)) * 9.0f + 0.5f);
+            if (kind == 1)
+                sh += ((y + (int32_t)seed) & 2) ? 3 : 0;                       /* a banded planet */
+            else if (d < rf - 0.5f && ((h >> 9) & 7u) == 0u)
+                sh += kind == 3 ? 3 : 5;                                       /* a pit */
+            if (kind != 3 && d < rf - 0.5f && ((h >> 14) & 15u) == 0u)
+                sh -= 3;                                                       /* a bright speck */
+            px_blend(cx + x, cy + y, mix(col, K_BG, sh < 0 ? 0 : sh > 14 ? 14 : sh), (uint32_t)(cov * 16.0f + 0.5f));
+        }
+}
+
 static void draw_ring(void)
 {
     uint32_t abs_pool = field_abs(), chord = 0;
@@ -1117,7 +1163,7 @@ static void draw_ring(void)
             int32_t x, y;
             polar(CX, CY, (float)LOOP_R[l], s, len, &x, &y);
             if (en_loop_note[l][s] >= 0)
-                cv_disc(x, y, (s == pos && en_playing) ? 3 : 2, (s == pos && en_playing) ? K_FROST : mix(K_BELL_T, K_BELL, 12));
+                draw_orb(x, y, (s == pos && en_playing) ? 3 : 2, (s == pos && en_playing) ? K_FROST : mix(K_BELL_T, K_BELL, 12), (uint32_t)(l * 32 + s), 3);
             else
                 cv_rect(x, y, 2, 2, K_LINE);
         }
@@ -1144,8 +1190,7 @@ static void draw_ring(void)
             int32_t x, y;
             const uint16_t pc = PL[i % 3];
             polar(CX, CY, WH_RIM, (int)(en_chord[i] % 12u), 12, &x, &y);
-            cv_disc(x, y, 4, mix(K_PANEL, pc, 6 + q16(en_pad_level) * 10 / 16));
-            cv_rect(x - 2, y - 2, 1, 1, mix(pc, K_FROST, 9));      /* a glint, upper left */
+            draw_orb(x, y, 5, mix(K_PANEL, pc, 6 + q16(en_pad_level) * 10 / 16), (uint32_t)(i + 1), i % 3);   /* a rock, a banded planet, a moon */
         }
     }
     {   /* the chord's name, over the wheel (AMB-1 and TIDE had it in the middle, where the hub is now) */
