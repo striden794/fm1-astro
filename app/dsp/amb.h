@@ -57,14 +57,14 @@ enum {
     P_ECHO, P_ETIME, P_REVERB, P_SIZE,                /* space */
     P_BRIGHT, P_SWELL, P_BTONE, P_MOTION,             /* tone */
     P_TUNE, P_MIDI, P_TEMPO, P_ROOT, P_MODE, P_BOCT,  /* setup, panel encoders, bell octave */
-    P_PADTONE,                                        /* the pad's colour, set by the piece: Rhodes, Voices, Choir */
+    P_PADTONE,                                        /* the pad's colour, set by the piece: Abyss, Voices, Choir, Aurora, Glass, Hollow, Rhodes */
     P_BASSOCT, P_GLIDE, P_FIFTH,                      /* bass: its octave, its glide, how often it leans on the fifth */
     P_SWING, P_HATS,                                  /* pulse: swing, the hats' colour */
     P_MOOD, P_SPACE,                                  /* TIDE Phase 6, the main page's two new knobs, each an offset around
                                                        * the piece's own values (0: the piece as its recipe has it). Mood:
                                                        * dark .. bright, the pad's tone and the lean of the harmonic field.
                                                        * Space: dry and near .. wet and far, the reverb, the echo, the decay */
-    P_BELLTYPE, P_BASSTYPE,                           /* the sound of the bells (Chime, Glass, Plink, Wood, Gong, Crystal) and of the bass (Sub, Triangle, Drone, Pulse, Void, Reactor) */
+    P_BELLTYPE, P_BASSTYPE,                           /* the sound of the bells (Chime, Glass, Plink, Wood, Gong, Crystal, Bowl, Steel, Beacon, Saw, Square) and of the bass (Sub, Triangle, Drone, Pulse, Void, Reactor, Hum, Thrum, Breath) */
     P_NPARAMS
 };
 typedef struct {
