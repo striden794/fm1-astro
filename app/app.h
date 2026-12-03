@@ -44,11 +44,6 @@ typedef struct {
     uint8_t rsv0[2];
     slot_t slot[NPIECES];                /* every piece as it was left (Tune and MIDI out are global) */
     uint8_t rsv[16];                     /* room to grow */
-    /* the bells' sequencer (ui.c, the Notes and Seq pages), whatever the piece. Appended: an older, shorter record loads with
-     * these zero (length 0 is 16, rate 0 is 1/8, mode 0 is both, every step a rest) */
-    uint8_t seq_len, seq_rate, seq_mode, seq_rsv;
-    uint8_t seq_note[EN_SEQ_MAX];        /* 0 a rest, else 1 + a scale step above the root */
-    uint8_t seq_vel[EN_SEQ_MAX];         /* 0: 60 */
 } project_t;
 
 extern project_t proj;

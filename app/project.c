@@ -110,32 +110,9 @@ void project_piece_reset(void)
     take(&s);
 }
 
-static void seq_apply(void)                     /* the sequencer: sane, then the engine's */
-{
-    int i;
-    if (proj.seq_len < 1 || proj.seq_len > EN_SEQ_MAX)
-        proj.seq_len = 16;
-    if (proj.seq_rate > 3)
-        proj.seq_rate = 0;
-    if (proj.seq_mode > 2)
-        proj.seq_mode = 0;
-    for (i = 0; i < EN_SEQ_MAX; i++) {
-        if (proj.seq_note[i] > 3 * 12)
-            proj.seq_note[i] = 0;
-        if (proj.seq_vel[i] < 5 || proj.seq_vel[i] > 99)
-            proj.seq_vel[i] = 60;
-        en_seq_note[i] = proj.seq_note[i];
-        en_seq_vel[i] = proj.seq_vel[i];
-    }
-    en_seq_len = proj.seq_len;
-    en_seq_rate = proj.seq_rate;
-    en_seq_mode = proj.seq_mode;
-}
-
 void project_apply(void)
 {
     int i;
-    seq_apply();
     for (i = 0; i < P_NPARAMS; i++)
         en_set(i, proj.par[i]);
     en_pool(proj.pool);
