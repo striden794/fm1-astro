@@ -21,11 +21,11 @@
 #include "fastmath.h"
 
 /* the pages, one a layer (a button each); SELECT steps through them in this order */
-enum { V_GARDEN, V_PAD, V_BELLS, V_BASS, V_PULSE, V_SPACE, V_SETUP, V_SOUND, V_NOTES, NVIEWS };
-static const char *const VIEW_NAME[NVIEWS] = {"Tide", "Pad", "Bells", "Bass", "Ground", "Space", "Setup", "Sounds", "Notes"};
-static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO, B_ENV, B_ARP};
+enum { V_GARDEN, V_PAD, V_BELLS, V_BASS, V_PULSE, V_SPACE, V_SETUP, V_SOUND, V_NOTES, V_SEQ, NVIEWS };
+static const char *const VIEW_NAME[NVIEWS] = {"Tide", "Pad", "Bells", "Bass", "Ground", "Space", "Setup", "Sounds", "Notes", "Seq"};
+static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO, B_ENV, B_ARP, B_ARP};
 /* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
-enum { K_LEDS = 100, K_CPU, K_NONE, K_RING, K_STEP, K_NOTE, K_LVL };   /* the last four: the Notes page's */
+enum { K_LEDS = 100, K_CPU, K_NONE, K_SSTEP, K_SNOTE, K_SLVL, K_SLEN, K_SMODE, K_SRATE, K_SSHIFT, K_SCLR };   /* the last eight: the sequencer's */
 static const uint8_t VIEW_KNOB[NVIEWS][4] = {
     {P_MOOD, P_DENSITY, P_DRIFT, P_SPACE},        /* TIDE: the four knobs (DESIGN section 9) */
     {P_PAD, P_SWELL, P_BRIGHT, P_PADTONE},
@@ -35,7 +35,8 @@ static const uint8_t VIEW_KNOB[NVIEWS][4] = {
     {P_ECHO, P_ETIME, P_REVERB, P_SIZE},
     {P_ROOT, P_TUNE, P_MIDI, K_LEDS},
     {P_PADTONE, P_BELLTYPE, P_BASSTYPE, K_NONE},   /* SOUNDS: the pad's colour, the bells' and the bass' sound; a layer's button again */
-    {K_RING, K_STEP, K_NOTE, K_LVL},               /* NOTES: a bell ring, a slot in it, its note and its level; the Sounds page's ARP again */
+    {K_SSTEP, K_SNOTE, K_SLVL, K_SLEN},            /* NOTES: the bells' sequencer: a step, its note and level, the pattern's length (ARP, Sounds, ARP) */
+    {K_SMODE, K_SRATE, K_SSHIFT, K_SCLR},          /* SEQ: what plays, how fast, the pattern moved along, wiped (SELECT from Notes) */
 };
 static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Mood", "Density", "Drift", "Space"},
@@ -46,7 +47,8 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Echo", "Echo time", "Reverb", "Size"},
     {"Root", "Tune", "MIDI out", "Lights"},
     {"Pad", "Bells", "Bass", ""},
-    {"Ring", "Step", "Note", "Level"},
+    {"Step", "Note", "Level", "Length"},
+    {"Plays", "Rate", "Shift", "Clear"},
 };
 
 /* the screen's colours: the cover of Ambient 1: Music for Airports (1978), as the web app and the site.
@@ -85,10 +87,7 @@ static struct {
     uint32_t down_t[NB];               /* when each button went down */
     uint32_t turn_t;                   /* the last knob turn */
     uint8_t help;                      /* a button's card is up: the button + 1 */
-    uint8_t ed_l, ed_s, ed_vel;         /* the Notes page: the ring, the slot, the level a new note gets (0: 40) */
-    int8_t ed_pv;                      /* a note just set, shown until the engine has taken it (-2: none) */
-    uint8_t ed_pl, from_bells;         /* likewise its level (0: none); the Sounds page was reached from Bells */
-    uint32_t ed_t;
+    uint8_t ed_s, from_bells;           /* the Notes page: the step being edited; the Sounds page was reached from Bells */
     uint8_t snd[3];                    /* the pad's, the bells' and the bass' last picked sound + 1 (0: none yet) */
     uint8_t reset_done;                /* SAVE held: the piece went back to its recipe this hold */
     uint8_t dirty;                     /* the project changed since the last save */
@@ -204,74 +203,75 @@ static void guard_tick(void)
 }
 
 /* ------------------------------------------------------------ values --- */
-/* the Notes page: the slot's note as a number 0..3*nsteps-1 (an octave down, at the chord, an octave up), -1 a rest */
-static int ed_fresh(void) { return ui.ed_pv != -2 && plat_ms() - ui.ed_t < 600u; }
-static int ed_v(void)
+/* the bells' sequencer: proj.seq_* is the pattern (saved), the engine's en_seq_* its copy, both written here */
+static int seq_ns(void) { return en_seq_steps ? en_seq_steps : 7; }
+static void seq_put(int i, int n1, int vel)
 {
-    int off = en_loop_note[ui.ed_l][ui.ed_s], ns = en_nsteps_pub ? en_nsteps_pub : 7;
-    if (ed_fresh())
-        return ui.ed_pv;
-    if (off < 0)
-        return -1;
-    off = off >= 32 ? off - 32 : off >= ns ? off + ns : off;
-    return off > 3 * ns - 1 ? 3 * ns - 1 : off;
+    proj.seq_note[i] = (uint8_t)n1;
+    proj.seq_vel[i] = (uint8_t)vel;
+    en_seq_note[i] = (uint8_t)n1;
+    en_seq_vel[i] = (uint8_t)vel;
 }
-static int ed_pinned(void) { return (int)(en_loop_pin[ui.ed_l] >> ui.ed_s & 1u) || (ed_fresh() && ui.ed_pv >= 0); }
-static int ed_lvl(void)
+static void seq_set(int k, int v)
 {
-    if (ui.ed_pl && ed_fresh())
-        return ui.ed_pl;
-    return ed_v() >= 0 ? en_loop_vel[ui.ed_l][ui.ed_s] : 0;
-}
-static void ed_set(int k, int v)
-{
-    int l = ui.ed_l, s = ui.ed_s, vel = ed_lvl();
-    if (k == K_RING) {
-        ui.ed_l = (uint8_t)v;
-        if (ui.ed_s >= EN_LOOP_LEN[v])
-            ui.ed_s = (uint8_t)(EN_LOOP_LEN[v] - 1);
-        ui.ed_pv = -2;
-        return;
-    }
-    if (k == K_STEP) {
+    int i = ui.ed_s, n;
+    if (k == K_SSTEP) {
         ui.ed_s = (uint8_t)v;
-        ui.ed_pv = -2;
         return;
     }
-    if (!vel)
-        vel = ui.ed_vel ? ui.ed_vel : 40;
-    if (k == K_NOTE) {
-        if (v < 0) {
-            en_edit(1, l, s, 0, 0);
-        } else {
-            en_edit(0, l, s, v, vel);
-            en_edit(2, l, s, v, vel);            /* and it sounds once, so you hear what you set */
+    if (k == K_SNOTE) {
+        seq_put(i, v < 0 ? 0 : v + 1, proj.seq_vel[i]);
+        if (v >= 0)
+            en_audition(v, proj.seq_vel[i]);         /* it sounds once, so you hear what you set */
+    } else if (k == K_SLVL) {
+        if (!proj.seq_note[i])
+            return;
+        seq_put(i, proj.seq_note[i], v);
+        en_audition(proj.seq_note[i] - 1, v);
+    } else if (k == K_SLEN) {
+        proj.seq_len = (uint8_t)v;
+        en_seq_len = (uint8_t)v;
+        if (ui.ed_s >= v)
+            ui.ed_s = (uint8_t)(v - 1);
+    } else if (k == K_SMODE) {
+        proj.seq_mode = (uint8_t)v;
+        en_seq_mode = (uint8_t)v;
+    } else if (k == K_SRATE) {
+        proj.seq_rate = (uint8_t)v;
+        en_seq_rate = (uint8_t)v;
+    } else if (k == K_SSHIFT) {                     /* the pattern one step along (+) or back (-), round its length */
+        int len = proj.seq_len;
+        uint8_t nn[EN_SEQ_MAX], vv[EN_SEQ_MAX];
+        for (n = 0; n < len; n++) {
+            nn[(n + len + v) % len] = proj.seq_note[n];
+            vv[(n + len + v) % len] = proj.seq_vel[n];
         }
-        ui.ed_pv = (int8_t)v;
-        ui.ed_pl = v < 0 ? 0 : (uint8_t)vel;
-    } else {
-        int nv = ed_v();
-        ui.ed_vel = (uint8_t)v;
-        if (nv >= 0) {
-            en_edit(0, l, s, nv, v);
-            en_edit(2, l, s, nv, v);
-            ui.ed_pv = (int8_t)nv;
-            ui.ed_pl = (uint8_t)v;
-        }
+        for (n = 0; n < len; n++)
+            seq_put(n, nn[n], vv[n]);
+    } else if (k == K_SCLR) {
+        for (n = 0; n < EN_SEQ_MAX; n++)
+            seq_put(n, 0, proj.seq_vel[n]);
+        say("PATTERN", "CLEARED");
     }
-    ui.ed_t = plat_ms();
+    mark_dirty();
 }
 
 static int knob_get(int k)
 {
-    if (k == K_RING)
-        return ui.ed_l;
-    if (k == K_STEP)
+    if (k == K_SSTEP)
         return ui.ed_s;
-    if (k == K_NOTE)
-        return ed_v();
-    if (k == K_LVL)
-        return ed_lvl();
+    if (k == K_SNOTE)
+        return proj.seq_note[ui.ed_s] - 1;
+    if (k == K_SLVL)
+        return proj.seq_note[ui.ed_s] ? proj.seq_vel[ui.ed_s] : 0;
+    if (k == K_SLEN)
+        return proj.seq_len;
+    if (k == K_SMODE)
+        return proj.seq_mode;
+    if (k == K_SRATE)
+        return proj.seq_rate;
+    if (k == K_SSHIFT || k == K_SCLR)
+        return 0;
     if (k < P_NPARAMS)
         return proj.par[k];
     if (k == K_LEDS)
@@ -282,18 +282,10 @@ static int knob_get(int k)
 }
 static void knob_range(int k, int *lo, int *hi)
 {
-    if (k == K_RING) {
-        *lo = 0;
-        *hi = EN_NLOOP - 1;
-    } else if (k == K_STEP) {
-        *lo = 0;
-        *hi = EN_LOOP_LEN[ui.ed_l] - 1;
-    } else if (k == K_NOTE) {
-        *lo = -1;
-        *hi = 3 * (en_nsteps_pub ? en_nsteps_pub : 7) - 1;
-    } else if (k == K_LVL) {
-        *lo = 5;
-        *hi = 99;
+    if (k >= K_SSTEP) {
+        *lo = k == K_SNOTE ? -1 : k == K_SLVL ? 5 : k == K_SLEN ? 1 : k == K_SSHIFT ? -1 : 0;
+        *hi = k == K_SSTEP ? proj.seq_len - 1 : k == K_SNOTE ? 3 * seq_ns() - 1 : k == K_SLVL ? 99 : k == K_SLEN ? EN_SEQ_MAX :
+              k == K_SMODE ? 2 : k == K_SRATE ? 3 : 1;
     } else if (k < P_NPARAMS) {
         *lo = en_param_info(k)->lo;
         *hi = en_param_info(k)->hi;
@@ -306,52 +298,59 @@ static const char *knob_name(int k)
 {
     if (k < P_NPARAMS)
         return en_param_info(k)->name;
-    return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : k == K_RING ? "Ring" : k == K_STEP ? "Step" : k == K_NOTE ? "Note" : k == K_LVL ? "Level" : "";
+    return k == K_LEDS ? "Lights" : k == K_CPU ? "CPU" : k == K_SSTEP ? "Step" : k == K_SNOTE ? "Note" : k == K_SLVL ? "Level" :
+           k == K_SLEN ? "Length" : k == K_SMODE ? "Plays" : k == K_SRATE ? "Rate" : k == K_SSHIFT ? "Shift" : k == K_SCLR ? "Clear" : "";
 }
 static void knob_text(int k, char *b)
 {
     int v = knob_get(k);
     if (k < P_NPARAMS) {
         en_param_text(k, v, b);
-    } else if (k == K_RING) {
-        itoa_u((uint32_t)v + 1u, b);
-    } else if (k == K_STEP) {
-        itoa_u((uint32_t)v + 1u, b);
-        while (*b)
-            b++;
-        *b++ = '/';
-        itoa_u((uint32_t)EN_LOOP_LEN[ui.ed_l], b);
-    } else if (k == K_NOTE) {                    /* the scale step from the chord's root, + an octave up, - down; SET: yours */
-        int ns = en_nsteps_pub ? en_nsteps_pub : 7;
-        if (v < 0) {
-            const char *n = "Rest";
-            while ((*b++ = *n++))
-                ;
-        } else {
-            *b++ = (char)('1' + v % ns);
-            if (v < ns)
-                *b++ = '-';
-            else if (v >= 2 * ns)
-                *b++ = '+';
-            if (ed_pinned()) {
-                const char *n = " SET";
-                while ((*b++ = *n++))
-                    ;
-            } else {
-                *b = 0;
-            }
-        }
-    } else if (k == K_LVL) {
-        if (v <= 0 || ed_v() < 0) {
-            b[0] = '-';
-            b[1] = 0;
-        } else {
-            itoa_u((uint32_t)v, b);
+    } else if (k >= K_SSTEP) {
+        static const char *const MODE[3] = {"Both", "Seq only", "Loops"}, *const RATE[4] = {"1/8", "1/16", "1/4", "1/2"};
+        const char *n = "Turn";
+        char t[8];
+        if (k == K_SSTEP) {
+            itoa_u((uint32_t)v + 1u, b);
             while (*b)
                 b++;
-            *b++ = '%';
-            *b = 0;
+            *b++ = '/';
+            itoa_u((uint32_t)proj.seq_len, b);
+            return;
         }
+        if (k == K_SNOTE) {
+            if (v < 0) {
+                n = "Rest";
+            } else {
+                int m = en_seq_midi(v);                  /* its name and octave: C#4 */
+                int j = 0;
+                const char *nm = EN_NOTE_NAME[m % 12];
+                n = t;
+                while (*nm)
+                    t[j++] = *nm++;
+                t[j++] = (char)('0' + m / 12 - 1);
+                t[j] = 0;
+            }
+        } else if (k == K_SLVL || k == K_SLEN) {
+            if (k == K_SLVL && v <= 0) {
+                n = "-";
+            } else {
+                itoa_u((uint32_t)v, b);
+                if (k == K_SLVL) {
+                    while (*b)
+                        b++;
+                    *b++ = '%';
+                    *b = 0;
+                }
+                return;
+            }
+        } else if (k == K_SMODE) {
+            n = MODE[v];
+        } else if (k == K_SRATE) {
+            n = RATE[v];
+        }
+        while ((*b++ = *n++))
+            ;
     } else if (k == K_LEDS) {                    /* On: the keys, and the unlit buttons glow; Keys: no glow */
         const char *n = v == 2 ? "Keys" : v ? "On" : "Off";
         while ((*b++ = *n++))
@@ -376,8 +375,8 @@ static void knob_set(int k, int v)
     v = v < lo ? lo : v > hi ? hi : v;
     if (v == knob_get(k))
         return;
-    if (k >= K_RING && k <= K_LVL) {              /* the Notes page: not the piece's, not saved */
-        ed_set(k, v);
+    if (k >= K_SSTEP) {
+        seq_set(k, v);                            /* the sequencer: the project's, saved with it */
         return;
     }
     if (k < P_NPARAMS) {
@@ -484,7 +483,7 @@ static void button(int b)
     }
     if (b == B_ARP && ui.view == V_SOUND && ui.from_bells) {
         ui.from_bells = 0;
-        set_view(V_NOTES);                       /* and once more: the bells' notes */
+        set_view(V_NOTES);                       /* and once more: the bells' sequencer */
         return;
     }
     for (v = 0; v < NVIEWS; v++)                 /* a page's button: its page */
@@ -1283,25 +1282,53 @@ static void draw_orb(int32_t cx, int32_t cy, int32_t r, uint16_t col, uint32_t s
         }
 }
 
+/* the sequencer's pattern, in the wheel's place: a column a step, a block at its pitch (brighter, the louder), a dot at the foot for a
+ * rest; the step being played on a tint, the step being edited in the accent with a bar under it */
+static void draw_roll(void)
+{
+    const int32_t x0 = 56, w = 128, y0 = 26, h = 104;
+    int len = proj.seq_len, i, top = 3 * seq_ns() - 1;
+    for (i = 0; i < len; i++) {
+        int32_t x = x0 + (int32_t)i * w / len, cw = x0 + (int32_t)(i + 1) * w / len - x - (w / len >= 3 ? 1 : 0);
+        int on = en_playing && i == (int)en_seq_pos, sel = i == (int)ui.ed_s;
+        cw = cw < 1 ? 1 : cw;
+        if (on)
+            cv_rect(x, y0 - 2, cw, h + 12, K_PANEL);
+        if (proj.seq_note[i]) {
+            int v = proj.seq_note[i] - 1;
+            cv_rect(x, y0 + h - 3 - (int32_t)v * (h - 3) / top, cw, cw > 2 ? 4 : 2,
+                    sel ? K_ACC : on ? K_FROST : mix(K_BELL_T, K_BELL, 5 + proj.seq_vel[i] * 10 / 99));
+        } else {
+            cv_rect(x, y0 + h + 3, cw, 1, K_LINE);
+        }
+        if (sel)
+            cv_rect(x, y0 + h + 6, cw, 2, K_ACC);
+    }
+}
+
 static void draw_ring(void)
 {
     uint32_t abs_pool = field_abs(), chord = 0;
     int i, l;
     for (i = 0; i < EN_NPAD; i++)
         chord |= 1u << (en_chord[i] % 12u);
+    if (ui.view == V_NOTES || ui.view == V_SEQ) {
+        char nm[16];
+        draw_roll();
+        chord_now(nm);
+        text_c(CX, 3, &FONT_S, nm, en_frozen ? K_FROST : K_TEXT);
+        return;
+    }
     draw_wheel((float)(en_bars & 127u) * (1.0f / 128.0f), 5 + 11 * tide_px() / 80);   /* its glow sinks with the tide */
     for (l = 0; l < EN_NLOOP; l++) {
         int len = EN_LOOP_LEN[l], s, pos = en_loop_pos[l], g = q16(en_loop_glow[l]);
         for (s = 0; s < len; s++) {
             int32_t x, y;
-            int pin = (int)(en_loop_pin[l] >> s & 1u), sel = ui.view == V_NOTES && l == ui.ed_l && s == ui.ed_s;
             polar(CX, CY, (float)LOOP_R[l], s, len, &x, &y);
-            if (sel)
-                cv_disc(x, y, 4, K_ACC);                     /* the slot being edited */
             if (en_loop_note[l][s] >= 0)
-                draw_orb(x, y, (s == pos && en_playing) ? 3 : 2, (s == pos && en_playing) ? K_FROST : pin ? K_ACC : mix(K_BELL_T, K_BELL, 12), (uint32_t)(l * 32 + s), 3);
+                draw_orb(x, y, (s == pos && en_playing) ? 3 : 2, (s == pos && en_playing) ? K_FROST : mix(K_BELL_T, K_BELL, 12), (uint32_t)(l * 32 + s), 3);
             else
-                cv_rect(x, y, 2, 2, sel ? K_BG : K_LINE);
+                cv_rect(x, y, 2, 2, K_LINE);
         }
         if (en_playing) {                        /* the playhead */
             int32_t x, y;
@@ -1466,12 +1493,15 @@ static void draw_main(void)
         h = hash(h, en_loop_pos[i] | (uint32_t)q16(en_loop_glow[i]) << 8);
         for (s = 0; s < EN_LOOP_LEN[i]; s++)
             h = hash(h, (uint32_t)(en_loop_note[i][s] >= 0));
-        h = hash(h, en_loop_pin[i]);
     }
-    h = hash(h, ui.view == V_NOTES ? 4096u | ui.ed_l | (uint32_t)ui.ed_s << 4 : 0u);
     h = hash(h, (uint32_t)tide_px() | (uint32_t)bright_px() << 8 | (uint32_t)dens_px() << 16 | (uint32_t)en_cond[CD_ANCHOR] << 24 |
                     (uint32_t)(proj.par[P_DRIFT] <= 0) << 31);
     h = hash(h, (uint32_t)(unsigned char)en_tone_word()[0]);
+    if (ui.view == V_NOTES || ui.view == V_SEQ) {
+        h = hash(h, (uint32_t)proj.seq_len | (uint32_t)ui.ed_s << 8 | (uint32_t)en_seq_pos << 16 | (uint32_t)en_playing << 24);
+        for (i = 0; i < EN_SEQ_MAX; i++)
+            h = hash(h, (uint32_t)proj.seq_note[i] | (uint32_t)proj.seq_vel[i] << 8);
+    }
     h = hash(h, ((uint32_t)(en_bars & 127u) << 24) ^ ((uint32_t)(en_drift * 40.0f) | (uint32_t)q16(en_pad_level) << 8 | (uint32_t)q16(en_bass_level) << 13 |
                     (uint32_t)q16(en_ground_level) << 18));
     for (i = 0; i < 4; i++)
@@ -1543,7 +1573,7 @@ static void draw_knobs(void)
             for (j = 0; j < n; j++)
                 cv_round(cx - w0 / 2 + j * (pw + gap), 33, pw, 8, 2, j == v - lo ? fill : K_LINE);
         } else if (k != K_CPU) {
-            arc(cx, 37, 13, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0 && k != K_NOTE);
+            arc(cx, 37, 13, hi > lo ? (float)(v - lo) / (float)(hi - lo) : 0.0f, K_LINE, fill, bg, lo < 0 && k != K_SNOTE);
         }
         knob_text(k, t);
         text_c(cx, 50, &FONT_B, t, hot ? K_ACC : K_TEXT);
@@ -1917,7 +1947,7 @@ static void speak_dump(void)
         sp_print("SCREEN", sp_buf);
         for (i = 0; i < 4; i++) {
             int k = VIEW_KNOB[v][i];
-            if (k == K_NONE || k >= K_RING)
+            if (k == K_NONE || k >= K_SSTEP)
                 continue;
             knob_range(k, &lo, &hi);
             for (x = lo; x <= hi; x++) {
@@ -2018,7 +2048,6 @@ void ui_init(void)
 {
     memset(&ui, 0, sizeof ui);
     ui.touched = -1;
-    ui.ed_pv = -2;
     lcd_fill(0, 0, 240, 240, K_BG);
     if (!en_playing)
         en_play(1);                              /* it grows from the start */
