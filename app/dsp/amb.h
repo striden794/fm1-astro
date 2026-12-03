@@ -84,14 +84,7 @@ void en_freeze(int on);
 void en_seed(uint32_t s);                      /* stir some entropy into the generators */
 void en_panic(void);                           /* everything quiet, now */
 void en_regrow(void);
-void en_audition(int v, int vel);              /* the sequencer: one bell, step v (a scale step above the root), level 1..99 */
-int en_seq_midi(int v);                        /* the MIDI note that step v sounds as now */
-#define EN_SEQ_MAX 64
-extern volatile uint8_t en_seq_note[EN_SEQ_MAX];  /* the bells' sequencer: 0 a rest, else 1 + the scale step above the root */
-extern volatile uint8_t en_seq_vel[EN_SEQ_MAX];   /* level 1..99 */
-/* length 1..64; rate 0..3 = 1/8, 1/16, 1/4, 1/2; mode 0 both (the sequencer and the loops), 1 sequencer only, 2 loops only;
- * pos: the step last played; steps: how many notes the scale has now */
-extern volatile uint8_t en_seq_len, en_seq_rate, en_seq_mode, en_seq_pos, en_seq_steps;                          /* a new piece: fresh loops, the home chord */
+void en_play_bell(int note, int vel, int ring);   /* the keyboard's bell: MIDI note, level 1..99, the ring (0..3) whose voice it takes */                          /* a new piece: fresh loops, the home chord */
 /* MIDI clock in (as FoMni): ticks drive the 1/16 grid (6 a step) while they keep coming */
 enum { EN_CLK_TICK, EN_CLK_START, EN_CLK_CONTINUE, EN_CLK_STOP };
 void en_clock(int msg);

@@ -314,7 +314,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_AUDITION };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_KEYBELL };
 #define QN 64u
 static uint32_t q[QN];
 static volatile uint32_t q_w, q_r;
@@ -336,14 +336,7 @@ void en_seed(uint32_t s) { post(C_SEED, 0, (int)(s & 0xFFFFu)); }
 void en_panic(void) { post(C_PANIC, 0, 0); }
 void en_clock(int msg) { post(C_CLOCK, msg, 0); }
 void en_regrow(void) { post(C_REGROW, 0, 0); }
-void en_audition(int v, int vel) { post(C_AUDITION, vel, v); }
-
-/* the sequencer: one pattern of up to 64 steps for the bells, written by the UI (one writer; the audio thread
- * only reads bytes), played from the sixteenth clock while the garden plays */
-volatile uint8_t en_seq_note[EN_SEQ_MAX];      /* 0 a rest, else 1 + a scale step above the root (0..3*steps-1) */
-volatile uint8_t en_seq_vel[EN_SEQ_MAX];
-volatile uint8_t en_seq_len = 16, en_seq_rate, en_seq_mode, en_seq_pos, en_seq_steps = 7;
-static const uint8_t SEQ_DIV[4] = {2, 1, 4, 8};  /* sixteenths a step: 1/8, 1/16, 1/4, 1/2 */
+void en_play_bell(int note, int vel, int ring) { post(C_KEYBELL, vel, (ring & 3) << 8 | (note & 127)); }
 
 /* -------------------------------------------------------------- state --- */
 volatile uint8_t en_playing, en_frozen, en_ext;
@@ -1682,21 +1675,6 @@ static void bell_voice(int l, int n, float vel, int32_t wait)
     midi(0x91, (uint32_t)n, (uint32_t)(vel * 110.0f));
 }
 
-static int seq_pitch(int v)                     /* a sequencer step's note: the scale from the root at C4 or just below */
-{
-    int ns = nsteps > 0 ? nsteps : 1, base = 60, n;
-    if (v < 0)
-        v = 0;
-    base -= ((base - froot) % 12 + 12) % 12;
-    n = base + steps[v % ns] + 12 * (v / ns) + 12 * par[P_BOCT];
-    while (n > 103)
-        n -= 12;
-    while (n < 36)
-        n += 12;
-    return n;
-}
-int en_seq_midi(int v) { return seq_pitch(v); }
-
 static void bell_ring(int l, int slot)
 {
     int n = bell_note(l, loop_note[l][slot]);
@@ -1808,22 +1786,6 @@ static void drums_wait_step(int32_t k)          /* k samples went by: hits whose
 
 /* the grid: one call a sixteenth (MIDI clock: 6 ticks) */
 static uint32_t sixteenth;
-
-static void seq_step(void)                      /* each sixteenth, while playing */
-{
-    int len = en_seq_len < 1 ? 1 : en_seq_len > EN_SEQ_MAX ? EN_SEQ_MAX : en_seq_len, div = SEQ_DIV[en_seq_rate & 3];
-    uint32_t k;
-    int pos;
-    en_seq_steps = (uint8_t)nsteps;
-    if (sixteenth % (uint32_t)div)
-        return;
-    k = sixteenth / (uint32_t)div;
-    pos = (int)(k % (uint32_t)len);
-    en_seq_pos = (uint8_t)pos;
-    if (en_seq_mode != 2 && en_seq_note[pos] > 0)
-        bell_voice(0, seq_pitch(en_seq_note[pos] - 1), (float)en_seq_vel[pos] * 0.01f, 0);
-}
-
 static void tick(void)
 {
     int l;
@@ -1856,7 +1818,7 @@ static void tick(void)
     for (l = 0; l < EN_NLOOP; l++) {
         if (sixteenth % LOOP_STEP == LOOP_OFS[l]) {
             int s = loop_pos[l];
-            if (loop_note[l][s] >= 0 && !loop_rest[l] && !bells.rest && en_seq_mode != 1)
+            if (loop_note[l][s] >= 0 && !loop_rest[l] && !bells.rest)
                 bell_ring(l, s);
             en_loop_pos[l] = (uint8_t)s;
             if (++loop_pos[l] >= EN_LOOP_LEN[l]) {
@@ -1865,7 +1827,6 @@ static void tick(void)
             }
         }
     }
-    seq_step();
     if ((sixteenth & 15u) == 0u && change_pending && !en_frozen) {   /* chords move on the bar */
         change_pending = 0;
         chord_change();
@@ -3480,7 +3441,7 @@ static void drain(void)
             break;
         case C_PANIC: quiet(); break;
         case C_REGROW: regrow(); break;
-        case C_AUDITION: bell_voice(0, seq_pitch(b), fm_clampf((float)a * 0.01f, 0.05f, 1.0f), 0); break;
+        case C_KEYBELL: bell_voice(b >> 8 & 3, b & 127, fm_clampf((float)a * 0.01f, 0.05f, 1.0f), 0); break;
         }
     }
 }
