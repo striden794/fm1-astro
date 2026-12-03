@@ -314,7 +314,7 @@ const char *en_chord_name(const int *pcs, int n, char *buf)
 }
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_EDIT };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_AUDITION };
 #define QN 64u
 static uint32_t q[QN];
 static volatile uint32_t q_w, q_r;
@@ -336,12 +336,14 @@ void en_seed(uint32_t s) { post(C_SEED, 0, (int)(s & 0xFFFFu)); }
 void en_panic(void) { post(C_PANIC, 0, 0); }
 void en_clock(int msg) { post(C_CLOCK, msg, 0); }
 void en_regrow(void) { post(C_REGROW, 0, 0); }
-/* the note editor: op 0 pins a note in a slot (v: 0..20, three octaves of scale steps; vel 1..99), 1 frees the
- * slot, 2 sounds it once without keeping it. a = loop << 5 | slot; b = op << 12 | vel << 5 | v */
-void en_edit(int op, int l, int slot, int v, int vel)
-{
-    post(C_EDIT, (l & 3) << 5 | (slot & 31), (op & 3) << 12 | (vel & 127) << 5 | (v & 31));
-}
+void en_audition(int v, int vel) { post(C_AUDITION, vel, v); }
+
+/* the sequencer: one pattern of up to 64 steps for the bells, written by the UI (one writer; the audio thread
+ * only reads bytes), played from the sixteenth clock while the garden plays */
+volatile uint8_t en_seq_note[EN_SEQ_MAX];      /* 0 a rest, else 1 + a scale step above the root (0..3*steps-1) */
+volatile uint8_t en_seq_vel[EN_SEQ_MAX];
+volatile uint8_t en_seq_len = 16, en_seq_rate, en_seq_mode, en_seq_pos, en_seq_steps = 7;
+static const uint8_t SEQ_DIV[4] = {2, 1, 4, 8};  /* sixteenths a step: 1/8, 1/16, 1/4, 1/2 */
 
 /* -------------------------------------------------------------- state --- */
 volatile uint8_t en_playing, en_frozen, en_ext;
@@ -350,9 +352,6 @@ volatile float en_drift, en_pad_level, en_bass_level, en_ground_level;
 volatile uint8_t en_loop_pos[EN_NLOOP];
 volatile int8_t en_loop_note[EN_NLOOP][EN_LOOP_MAX];
 volatile float en_loop_glow[EN_NLOOP];
-volatile uint32_t en_loop_pin[EN_NLOOP];       /* slots the player has pinned */
-volatile uint8_t en_loop_vel[EN_NLOOP][EN_LOOP_MAX];
-volatile uint8_t en_nsteps_pub = 7;
 volatile uint8_t en_drum_pos[EN_NDRUM];
 volatile uint32_t en_drum_pat[EN_NDRUM];
 volatile float en_drum_glow[EN_NDRUM];
@@ -1115,7 +1114,6 @@ static struct {                                 /* TIDE: the bells as a layer (T
 } bells;
 static int8_t loop_note[EN_NLOOP][EN_LOOP_MAX];
 static uint8_t loop_vel[EN_NLOOP][EN_LOOP_MAX], loop_pos[EN_NLOOP];
-static uint32_t loop_pin[EN_NLOOP];              /* pinned slots: the player's notes, left alone by growth, pruning and evolve */
 static const uint8_t LOOP_BASE[EN_NLOOP] = {72, 67, 79, 62};     /* each loop's register */
 static const float LOOP_PAN[EN_NLOOP] = {-0.6f, 0.35f, 0.7f, -0.25f};
 static const float RATIO[5] = {1.0f, 2.0f, 3.0f, 3.5f, 4.77f};
@@ -1437,7 +1435,7 @@ static int loop_count(int l)
 {
     int i, c = 0;
     for (i = 0; i < EN_LOOP_LEN[l]; i++)
-        c += loop_note[l][i] >= 0 && !(loop_pin[l] >> i & 1u);
+        c += loop_note[l][i] >= 0;
     return c;
 }
 
@@ -1485,7 +1483,7 @@ static int loop_pick(int l)                     /* a random sounding slot, -1 no
 {
     int len = EN_LOOP_LEN[l], i, s = irand(len);
     for (i = 0; i < len; i++, s = (s + 1) % len)
-        if (loop_note[l][s] >= 0 && !(loop_pin[l] >> s & 1u))
+        if (loop_note[l][s] >= 0)
             return s;
     return -1;
 }
@@ -1494,18 +1492,12 @@ static void loop_publish(int l)
 {
     int i;
     for (i = 0; i < EN_LOOP_MAX; i++)
-    {
         en_loop_note[l][i] = i < EN_LOOP_LEN[l] ? loop_note[l][i] : -1;
-        en_loop_vel[l][i] = loop_vel[l][i];
-    }
-    en_loop_pin[l] = loop_pin[l];
-    en_nsteps_pub = (uint8_t)nsteps;
 }
 
 static void loop_regrow(int l)
 {
     int i, n = loop_target();
-    loop_pin[l] = 0;
     for (i = 0; i < EN_LOOP_MAX; i++)
         loop_note[l][i] = -1;
     for (i = 0; i < n; i++)
@@ -1527,7 +1519,7 @@ static void loop_pass(int l)                    /* the end of a pass: grow, prun
         loop_add(l);
     for (; c > t && (s = loop_pick(l)) >= 0; c--)
         loop_note[l][s] = -1;
-    loop_rest[l] = !loop_pin[l] && frand() < 0.1f + ev * 0.25f;   /* (a loop with the player's notes never sits out) */    /* TIDE: a loop sits a pass out now and then (AMB-1: ev * 0.15) */
+    loop_rest[l] = frand() < 0.1f + ev * 0.25f;    /* TIDE: a loop sits a pass out now and then (AMB-1: ev * 0.15) */
     if (frand() < ev * 0.7f && (s = loop_pick(l)) >= 0) {
         if (frand() < 0.5f) {
             loop_note[l][s] = (int8_t)rand_offset();             /* another note */
@@ -1539,31 +1531,6 @@ static void loop_pass(int l)                    /* the end of a pass: grow, prun
                 loop_note[l][s] = -1;
             }
         }
-    }
-    loop_publish(l);
-}
-
-static void bell_voice(int l, int n, float vel, int32_t wait);
-static void edit_cmd(int l, int slot, int op, int vel, int v)   /* the note editor (en_edit) */
-{
-    int off, n, oct;
-    if (slot >= EN_LOOP_LEN[l])
-        return;
-    oct = v / nsteps;                               /* 0 an octave down, 1 at the chord, 2 an octave up */
-    if (oct > 2)
-        oct = 2;
-    off = oct == 0 ? OFF_DOWN + v % nsteps : oct == 1 ? v % nsteps : nsteps + v % nsteps;
-    if (op == 1) {
-        loop_pin[l] &= ~(1u << slot);
-        loop_note[l][slot] = -1;
-    } else if (op == 2) {
-        n = bell_note(l, off);
-        bell_voice(l, n, fm_clampf((float)vel * 0.01f, 0.05f, 1.0f), 0);
-        return;
-    } else {
-        loop_pin[l] |= 1u << slot;
-        loop_note[l][slot] = (int8_t)off;
-        loop_vel[l][slot] = (uint8_t)fm_clampf((float)vel, 5.0f, 99.0f);
     }
     loop_publish(l);
 }
@@ -1715,6 +1682,21 @@ static void bell_voice(int l, int n, float vel, int32_t wait)
     midi(0x91, (uint32_t)n, (uint32_t)(vel * 110.0f));
 }
 
+static int seq_pitch(int v)                     /* a sequencer step's note: the scale from the root at C4 or just below */
+{
+    int ns = nsteps > 0 ? nsteps : 1, base = 60, n;
+    if (v < 0)
+        v = 0;
+    base -= ((base - froot) % 12 + 12) % 12;
+    n = base + steps[v % ns] + 12 * (v / ns) + 12 * par[P_BOCT];
+    while (n > 103)
+        n -= 12;
+    while (n < 36)
+        n += 12;
+    return n;
+}
+int en_seq_midi(int v) { return seq_pitch(v); }
+
 static void bell_ring(int l, int slot)
 {
     int n = bell_note(l, loop_note[l][slot]);
@@ -1826,6 +1808,22 @@ static void drums_wait_step(int32_t k)          /* k samples went by: hits whose
 
 /* the grid: one call a sixteenth (MIDI clock: 6 ticks) */
 static uint32_t sixteenth;
+
+static void seq_step(void)                      /* each sixteenth, while playing */
+{
+    int len = en_seq_len < 1 ? 1 : en_seq_len > EN_SEQ_MAX ? EN_SEQ_MAX : en_seq_len, div = SEQ_DIV[en_seq_rate & 3];
+    uint32_t k;
+    int pos;
+    en_seq_steps = (uint8_t)nsteps;
+    if (sixteenth % (uint32_t)div)
+        return;
+    k = sixteenth / (uint32_t)div;
+    pos = (int)(k % (uint32_t)len);
+    en_seq_pos = (uint8_t)pos;
+    if (en_seq_mode != 2 && en_seq_note[pos] > 0)
+        bell_voice(0, seq_pitch(en_seq_note[pos] - 1), (float)en_seq_vel[pos] * 0.01f, 0);
+}
+
 static void tick(void)
 {
     int l;
@@ -1858,7 +1856,7 @@ static void tick(void)
     for (l = 0; l < EN_NLOOP; l++) {
         if (sixteenth % LOOP_STEP == LOOP_OFS[l]) {
             int s = loop_pos[l];
-            if (loop_note[l][s] >= 0 && !loop_rest[l] && !bells.rest)
+            if (loop_note[l][s] >= 0 && !loop_rest[l] && !bells.rest && en_seq_mode != 1)
                 bell_ring(l, s);
             en_loop_pos[l] = (uint8_t)s;
             if (++loop_pos[l] >= EN_LOOP_LEN[l]) {
@@ -1867,6 +1865,7 @@ static void tick(void)
             }
         }
     }
+    seq_step();
     if ((sixteenth & 15u) == 0u && change_pending && !en_frozen) {   /* chords move on the bar */
         change_pending = 0;
         chord_change();
@@ -3481,7 +3480,7 @@ static void drain(void)
             break;
         case C_PANIC: quiet(); break;
         case C_REGROW: regrow(); break;
-        case C_EDIT: edit_cmd(a >> 5 & 3, a & 31, b >> 12 & 3, b >> 5 & 127, b & 31); break;
+        case C_AUDITION: bell_voice(0, seq_pitch(b), fm_clampf((float)a * 0.01f, 0.05f, 1.0f), 0); break;
         }
     }
 }

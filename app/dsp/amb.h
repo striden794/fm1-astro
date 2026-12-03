@@ -83,8 +83,15 @@ void en_next(void);                            /* the next chord: on the next ba
 void en_freeze(int on);
 void en_seed(uint32_t s);                      /* stir some entropy into the generators */
 void en_panic(void);                           /* everything quiet, now */
-void en_edit(int op, int l, int slot, int v, int vel);   /* the note editor: op 0 pin, 1 free, 2 audition; v 0..20 (octave down, at, up: nsteps each) */
-void en_regrow(void);                          /* a new piece: fresh loops, the home chord */
+void en_regrow(void);
+void en_audition(int v, int vel);              /* the sequencer: one bell, step v (a scale step above the root), level 1..99 */
+int en_seq_midi(int v);                        /* the MIDI note that step v sounds as now */
+#define EN_SEQ_MAX 64
+extern volatile uint8_t en_seq_note[EN_SEQ_MAX];  /* the bells' sequencer: 0 a rest, else 1 + the scale step above the root */
+extern volatile uint8_t en_seq_vel[EN_SEQ_MAX];   /* level 1..99 */
+/* length 1..64; rate 0..3 = 1/8, 1/16, 1/4, 1/2; mode 0 both (the sequencer and the loops), 1 sequencer only, 2 loops only;
+ * pos: the step last played; steps: how many notes the scale has now */
+extern volatile uint8_t en_seq_len, en_seq_rate, en_seq_mode, en_seq_pos, en_seq_steps;                          /* a new piece: fresh loops, the home chord */
 /* MIDI clock in (as FoMni): ticks drive the 1/16 grid (6 a step) while they keep coming */
 enum { EN_CLK_TICK, EN_CLK_START, EN_CLK_CONTINUE, EN_CLK_STOP };
 void en_clock(int msg);
@@ -116,9 +123,6 @@ extern volatile float en_drift;                /* 0..1: how far to the next chor
 extern volatile float en_pad_level, en_bass_level, en_ground_level;
 extern volatile uint8_t en_loop_pos[EN_NLOOP];
 extern volatile int8_t en_loop_note[EN_NLOOP][EN_LOOP_MAX];   /* -1 rest, else the slot's offset */
-extern volatile uint32_t en_loop_pin[EN_NLOOP];  /* bit s: slot s is the player's */
-extern volatile uint8_t en_loop_vel[EN_NLOOP][EN_LOOP_MAX];
-extern volatile uint8_t en_nsteps_pub;          /* steps in the scale now (for reading an offset) */
 extern volatile float en_loop_glow[EN_NLOOP];  /* 0..1: a bell just rang from this loop */
 extern volatile uint8_t en_drum_pos[EN_NDRUM];
 extern volatile uint32_t en_drum_pat[EN_NDRUM];/* bit i: a hit on step i */
